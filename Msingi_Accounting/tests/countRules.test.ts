@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { adjustmentPlan, parseCounted, summarise, suspicious, varianceMilli, varianceValue } from "../src/countRules.ts";
+const L = (o: Partial<any>) => ({ lineId: 1, itemId: 1, name: "Rice", category: "Food", unit: "kg", systemMilli: 10_000, countedMilli: null, unitCost: 2000, adjustedEventId: null, ...o });
+assert.equal(varianceMilli(L({})), null, "uncounted is not zero"); assert.equal(varianceValue(L({})), null);
+assert.equal(varianceMilli(L({ countedMilli: 8_500 })), -1500); assert.equal(varianceValue(L({ countedMilli: 8_500 })), -3000);
+assert.equal(varianceValue(L({ countedMilli: 12_000 })), 4000);
+const lines = [L({ lineId: 1, countedMilli: 10_000 }), L({ lineId: 2, countedMilli: 8_000 }), L({ lineId: 3, countedMilli: 11_000 }), L({ lineId: 4 })];
+assert.deepEqual(summarise(lines), { items: 4, counted: 3, uncounted: 1, matched: 1, over: 1, short: 1, gainValue: 2000, lossValue: 4000, netValue: -2000, accuracyPct: 33.3 });
+assert.equal(summarise([]).accuracyPct, null);
+let p = adjustmentPlan(lines); assert.deepEqual(p.post.map(x => [x.line.lineId, x.qtyMilli]), [[2, -2000], [3, 1000]]); assert.equal(p.skipped.length, 0);
+assert.equal(adjustmentPlan([L({ countedMilli: 8_000, adjustedEventId: 5 })]).post.length, 0, "already posted lines are not posted twice");
+p = adjustmentPlan([L({ systemMilli: 0, unitCost: 0, countedMilli: 3000 })]); assert.equal(p.post.length, 0); assert.match(p.skipped[0].skipReason!, /no cost is known/);
+assert.equal(adjustmentPlan([L({ systemMilli: 0, unitCost: 500, countedMilli: 3000 })]).post.length, 1);
+assert.deepEqual(["", " ", "12", "12.5", "1,200.250", "-1", "abc", "1.2345", "0"].map(parseCounted), [null, null, 12000, 12500, 1200250, "bad", "bad", "bad", 0]);
+assert.equal(suspicious(L({ systemMilli: 10_000, unitCost: 50_000, countedMilli: 100_000 })), true, "ten times the books at 50,000 each is probably a typing slip");
+assert.equal(suspicious(L({ countedMilli: 9_500 })), false); assert.equal(suspicious(L({})), false);
+console.log("stocktake tests passed");

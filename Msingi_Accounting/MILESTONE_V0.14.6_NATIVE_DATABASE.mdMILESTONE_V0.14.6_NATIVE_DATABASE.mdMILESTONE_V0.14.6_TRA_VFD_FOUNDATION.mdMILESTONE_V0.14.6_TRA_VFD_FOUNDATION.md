@@ -1,0 +1,7 @@
+
+## r24 — cash to bank, print preview
+- **Cash to bank** (page under Receivables & payables): step 1 "Send cash to bank" moves cash to the new account **1030 Cash in Transit** (Dr 1030, Cr 1000); step 2 "Confirm deposit" (a different person; the owner may do both) needs the bank slip number and posts Dr Bank (1010) or Mobile money (1020), Cr 1030. "Take cash out of bank" is one step (needs a reference). Mistakes are reversed with a reason (a banked deposit reverses both journals).
+- Controls: cannot send more than the till holds (by books, or by your count); optional counted cash posts any difference to new account **6950 Cash Over/Short**; till limit setting (default TZS 500,000, warning on the page); deposits unconfirmed after N days (default 3) are flagged and appear in the checks; check that 1030 equals deposits still in transit.
+- New rights `cashsend` (send/withdraw/reverse) and `cashconfirm`; granted once to existing managers; presets: Store Manager gets send, Accountant (accounts payable) gets confirm. Accountant (read-only) can view the page. Cash in Transit counts as cash in the dashboard, insights and cash-flow totals.
+- **Print fix**: report Print, purchase order Print and cash slips now open an in-app **print preview** (always visible) with Print…, Save as file (HTML to open/print/save as PDF elsewhere) and a message when no printer responds. Receipts printed through the system dialog are unchanged.
+- Tests: `tests/cashBank.test.ts`, `tests/e2e/cashbank.test.ts`.

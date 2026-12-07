@@ -1,0 +1,27 @@
+// Figures for the dashboard's "money" cards. All read straight from the ledger.
+import { db } from "./db.ts";
+import { getIncomeStatement } from "./ledger.ts";
+import { getTillLimit } from "./cashBankDb.ts";
+
+export type CashParts = { cash: number; transit: number; bank: number; mobile: number };
+export type DashboardFigures = { parts: CashParts; tillLimit: number | null; cashOverLimit: boolean; cash: number; owedToYou: number; youOwe: number; stockValue: number; hasStock: boolean; monthIncome: number; monthGrossProfit: number; monthNetProfit: number; hasCogs: boolean };
+
+async function balances(codes: string[]) {
+  const d = await db();
+  const rows = await d.select<Array<{ code: string; b: number }>>(
+    `SELECT a.code,COALESCE(SUM(CASE WHEN j.status IN ('posted','reversed') THEN l.debit_tzs-l.credit_tzs ELSE 0 END),0) b
+     FROM accounts a LEFT JOIN journal_lines l ON l.account_id=a.id LEFT JOIN journal_entries j ON j.id=l.journal_entry_id WHERE a.code IN (${codes.map(() => "?").join(",")}) GROUP BY a.id`, codes);
+  return new Map(rows.map(r => [r.code, Number(r.b)]));
+}
+
+export async function getDashboardFigures(monthStart: string, today: string): Promise<DashboardFigures> {
+  const b = await balances(["1000", "1010", "1020", "1030", "1100", "2000", "1200"]);
+  const m = await getIncomeStatement(monthStart, today);
+  const parts = { cash: b.get("1000") ?? 0, transit: b.get("1030") ?? 0, bank: b.get("1010") ?? 0, mobile: b.get("1020") ?? 0 }, tillLimit = await getTillLimit();
+  return {
+    parts, tillLimit, cashOverLimit: tillLimit !== null && parts.cash > tillLimit,
+    cash: (b.get("1000") ?? 0) + (b.get("1010") ?? 0) + (b.get("1020") ?? 0) + (b.get("1030") ?? 0), owedToYou: b.get("1100") ?? 0, youOwe: -(b.get("2000") ?? 0),
+    stockValue: b.get("1200") ?? 0, hasStock: (b.get("1200") ?? 0) !== 0,
+    monthIncome: m.totalIncome, monthGrossProfit: m.grossProfit, monthNetProfit: m.netProfit, hasCogs: m.costOfSales.length > 0,
+  };
+}
